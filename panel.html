@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>链行离线 PDF 工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+         background: #f2f5f9; color: #1c2733; }
+  header { background: #fff; border-bottom: 1px solid #dde5ee; padding: 14px 20px;
+           display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; }
+  .ver { background: #e8f0fe; color: #1a56c4; border-radius: 999px;
+         padding: 2px 10px; font-size: 13px; font-weight: 700; }
+  .sub { color: #5b6b7c; font-size: 14px; width: 100%; }
+  #exitBtn { margin-left: auto; background: #fff; color: #c0392b;
+             border: 1px solid #e3b3ad; border-radius: 8px; padding: 8px 16px;
+             font-size: 15px; cursor: pointer; }
+  #exitBtn:hover { background: #fdf0ee; }
+  main { max-width: 880px; margin: 18px auto 40px; padding: 0 14px; }
+  nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  nav.tabs button { flex: 1 1 160px; padding: 14px 8px; font-size: 17px; font-weight: 700;
+    border: 2px solid #c9d6e6; background: #fff; color: #33506e; border-radius: 12px; cursor: pointer; }
+  nav.tabs button.active { background: #1a56c4; border-color: #1a56c4; color: #fff; }
+  section.card { background: #fff; border: 1px solid #dde5ee; border-radius: 14px;
+                 padding: 20px; display: none; }
+  section.card.active { display: block; }
+  section.card h2 { margin: 0 0 6px; font-size: 20px; }
+  .hint { color: #5b6b7c; font-size: 14px; margin: 0 0 14px; line-height: 1.6; }
+  .drop { border: 2px dashed #a9c2e0; border-radius: 12px; padding: 26px 16px;
+          text-align: center; background: #f7faff; cursor: pointer; }
+  .drop.over { background: #e8f0fe; border-color: #1a56c4; }
+  .drop .big { font-size: 17px; font-weight: 700; color: #1a56c4; }
+  .drop .small { color: #5b6b7c; font-size: 13px; margin-top: 6px; }
+  ul.files { list-style: none; margin: 14px 0 0; padding: 0; }
+  ul.files li { display: flex; align-items: center; gap: 8px; padding: 9px 10px;
+    border: 1px solid #e2eaf3; border-radius: 9px; margin-bottom: 8px; background: #fbfcfe; }
+  ul.files .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  ul.files .size { color: #8496a9; font-size: 13px; white-space: nowrap; }
+  ul.files button { border: 1px solid #c9d6e6; background: #fff; border-radius: 7px;
+    padding: 5px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  ul.files button.del { color: #c0392b; border-color: #e3b3ad; }
+  .opts { margin: 16px 0 4px; font-size: 15px; line-height: 2.1; }
+  .opts label { margin-right: 22px; cursor: pointer; }
+  .opts input[type="text"] { font-size: 16px; padding: 7px 10px; width: 180px;
+    border: 1px solid #b9c9dc; border-radius: 8px; }
+  .opts select { font-size: 15px; padding: 6px 8px; border: 1px solid #b9c9dc; border-radius: 8px; }
+  button.go { margin-top: 18px; width: 100%; padding: 15px; font-size: 18px; font-weight: 700;
+    background: #1a56c4; color: #fff; border: none; border-radius: 12px; cursor: pointer; }
+  button.go:disabled { background: #9db8dd; cursor: wait; }
+  .status { margin-top: 14px; font-size: 15px; min-height: 22px; line-height: 1.6; }
+  .status.err { color: #c0392b; }
+  .status.ok { color: #1e7e34; }
+  .bar { height: 10px; background: #e2eaf3; border-radius: 999px; margin-top: 8px; display: none; }
+  .bar > div { height: 100%; width: 0; background: #1a56c4; border-radius: 999px; transition: width .2s; }
+  footer { text-align: center; color: #8496a9; font-size: 13px; padding: 0 14px 30px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>链行离线 PDF 工具箱</h1>
+  <span class="ver">版本 0.1.0</span>
+  <button id="exitBtn" type="button">退出软件</button>
+  <div class="sub">全部在你自己电脑上处理，不联网、不上传、无水印、不用注册。处理好的文件会下载到浏览器下载文件夹。</div>
+</header>
+
+<main>
+  <nav class="tabs">
+    <button type="button" data-tab="merge" class="active">PDF 合并</button>
+    <button type="button" data-tab="split">PDF 拆分</button>
+    <button type="button" data-tab="img2pdf">图片转 PDF</button>
+    <button type="button" data-tab="pdf2img">PDF 转图片</button>
+  </nav>
+
+  <section class="card active" id="card-merge">
+    <h2>把多个 PDF 合成一个</h2>
+    <p class="hint">选 2 个或更多 PDF，用「上移 / 下移」排好顺序，合并后的顺序就按列表从上到下。</p>
+    <div class="drop" id="drop-merge">
+      <div class="big">点这里选 PDF 文件</div>
+      <div class="small">也可以把 PDF 文件拖到这里（可多选）</div>
+    </div>
+    <input type="file" id="file-merge" accept=".pdf,application/pdf" multiple hidden>
+    <ul class="files" id="list-merge"></ul>
+    <button class="go" id="go-merge" type="button">开始合并</button>
+    <div class="bar" id="bar-merge"><div></div></div>
+    <div class="status" id="status-merge"></div>
+  </section>
+
+  <section class="card" id="card-split">
+    <h2>把一个 PDF 拆开</h2>
+    <p class="hint">可以拆成每页一个 PDF（打包成 ZIP 下载），也可以只提取其中几页。</p>
+    <div class="drop" id="drop-split">
+      <div class="big">点这里选一个 PDF 文件</div>
+      <div class="small">也可以把 PDF 文件拖到这里</div>
+    </div>
+    <input type="file" id="file-split" accept=".pdf,application/pdf" hidden>
+    <ul class="files" id="list-split"></ul>
+    <div class="opts">
+      <label><input type="radio" name="split-mode" value="each" checked> 每页拆成一个 PDF</label>
+      <label><input type="radio" name="split-mode" value="range"> 只提取这几页：</label>
+      <input type="text" id="split-range" placeholder="例如 1-3,5">
+    </div>
+    <button class="go" id="go-split" type="button">开始拆分</button>
+    <div class="bar" id="bar-split"><div></div></div>
+    <div class="status" id="status-split"></div>
+  </section>
+
+  <section class="card" id="card-img2pdf">
+    <h2>把图片做成 PDF</h2>
+    <p class="hint">选 JPG 或 PNG 图片，每张一页、保持原比例不拉伸。用「上移 / 下移」排好顺序。</p>
+    <div class="drop" id="drop-img2pdf">
+      <div class="big">点这里选图片</div>
+      <div class="small">也可以把图片拖到这里（可多选，只支持 JPG / PNG）</div>
+    </div>
+    <input type="file" id="file-img2pdf" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple hidden>
+    <ul class="files" id="list-img2pdf"></ul>
+    <div class="opts">
+      页面大小：
+      <label><input type="radio" name="img-fit" value="a4" checked> A4 纸（适合打印）</label>
+      <label><input type="radio" name="img-fit" value="original"> 原图尺寸</label>
+    </div>
+    <button class="go" id="go-img2pdf" type="button">开始生成 PDF</button>
+    <div class="bar" id="bar-img2pdf"><div></div></div>
+    <div class="status" id="status-img2pdf"></div>
+  </section>
+
+  <section class="card" id="card-pdf2img">
+    <h2>把 PDF 每一页变成图片</h2>
+    <p class="hint">每页导出一张图，全部打包成一个 ZIP 文件下载，解压后就能看到每页图片。</p>
+    <div class="drop" id="drop-pdf2img">
+      <div class="big">点这里选一个 PDF 文件</div>
+      <div class="small">也可以把 PDF 文件拖到这里</div>
+    </div>
+    <input type="file" id="file-pdf2img" accept=".pdf,application/pdf" hidden>
+    <ul class="files" id="list-pdf2img"></ul>
+    <div class="opts">
+      图片格式：
+      <label><input type="radio" name="img-fmt" value="png" checked> PNG（清楚，文件大）</label>
+      <label><input type="radio" name="img-fmt" value="jpg"> JPG（文件小）</label>
+      <br>清晰度：
+      <label><input type="radio" name="img-dpi" value="150" checked> 普通 150 dpi</label>
+      <label><input type="radio" name="img-dpi" value="300"> 高清 300 dpi（文件更大、慢一些）</label>
+    </div>
+    <button class="go" id="go-pdf2img" type="button">开始转图片</button>
+    <div class="bar" id="bar-pdf2img"><div></div></div>
+    <div class="status" id="status-pdf2img"></div>
+  </section>
+</main>
+
+<footer>
+  加密的 PDF（有打开密码）处理不了，会明确提示。文件只在你电脑的浏览器里处理，不会传到任何地方。<br>
+  用完请点右上角「退出软件」，只关这个页面软件还在后台。
+</footer>
+
+<script>window.__TOKEN__ = "__TOKEN_VALUE__";</script>
+<script src="/assets/pdf-lib.min.js"></script>
+<script src="/assets/pdf.min.js"></script>
+<script src="/core.js"></script>
+<script src="/panel.js"></script>
+</body>
+</html>
