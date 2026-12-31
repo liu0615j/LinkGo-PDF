@@ -1,4 +1,4 @@
-// 链行离线 PDF 工具箱：Windows 单文件，双击打开本地中文面板。
+// 链行离线 PDF 工具箱：Windows 单文件，双击打开独立窗口中文面板。
 // 只监听 127.0.0.1；文件在浏览器里本地处理，不上传、不联网。
 package main
 
@@ -14,13 +14,15 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
 	AppName    = "链行离线 PDF 工具箱"
-	AppVersion = "0.1.0"
+	AppVersion = "0.1.2"
 	basePort   = 18771
 )
 
@@ -34,20 +36,33 @@ type app struct {
 	token string
 	port  int
 	srv   *http.Server
+
+	showMu     sync.Mutex
+	showWindow func()
 }
 
 func main() {
 	noOpen := flag.Bool("no-open", false, "不自动打开面板（测试用）")
+	browserFlag := flag.Bool("browser", false, "改用系统浏览器打开面板（排查用）")
 	portFlag := flag.Int("port", basePort, "端口")
 	flag.Parse()
 
-	// 已有实例在运行就只打开它的面板，不再开第二个。
-	for p := *portFlag; p < *portFlag+10; p++ {
-		if pingInstance(p) {
-			if !*noOpen {
-				openURL(fmt.Sprintf("http://127.0.0.1:%d/", p))
+	// 已有新版独立窗口在运行就把它唤到前面，不再开第二个；
+	// 只有旧版在后台时不退回浏览器，直接开新版独立窗口（换个空端口）。
+	if !*noOpen && !*browserFlag {
+		for p := *portFlag; p < *portFlag+10; p++ {
+			if pingInstance(p) && showInstance(p) {
+				return
 			}
-			return
+		}
+	} else {
+		for p := *portFlag; p < *portFlag+10; p++ {
+			if pingInstance(p) {
+				if *browserFlag {
+					openURL(fmt.Sprintf("http://127.0.0.1:%d/", p))
+				}
+				return
+			}
 		}
 	}
 
@@ -66,13 +81,25 @@ func main() {
 	}
 
 	a.srv = &http.Server{Handler: a.routes()}
-	if !*noOpen {
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			openURL(fmt.Sprintf("http://127.0.0.1:%d/", a.port))
-		}()
+	go func() { _ = a.srv.Serve(ln) }()
+	url := fmt.Sprintf("http://127.0.0.1:%d/", a.port)
+	if *noOpen {
+		select {}
 	}
-	_ = a.srv.Serve(ln)
+	if *browserFlag {
+		openURL(url)
+		select {}
+	}
+	configDir, err := os.UserConfigDir()
+	if err != nil || configDir == "" {
+		configDir = os.TempDir()
+	}
+	// 独立窗口打开面板，不进浏览器；关掉窗口就是退出软件。
+	if err := runPanelWindow(url, filepath.Join(configDir, "LinkGoPDF"), a.registerShow); err != nil {
+		openURL(url)
+		select {}
+	}
+	_ = a.srv.Close()
 }
 
 func newToken() string {
@@ -107,6 +134,7 @@ func (a *app) routes() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"app":"linkgo-pdf","version":%q}`, AppVersion)
 	})
+	mux.HandleFunc("/api/window/show", a.handleWindowShow)
 	mux.HandleFunc("/api/exit", a.handleExit)
 	return mux
 }
@@ -153,4 +181,34 @@ func (a *app) handleExit(w http.ResponseWriter, r *http.Request) {
 		_ = a.srv.Close()
 		os.Exit(0)
 	}()
+}
+
+// showInstance 请已运行的实例把独立窗口唤到前面；旧版没有这个接口返回 false。
+func showInstance(port int) bool {
+	client := &http.Client{Timeout: 800 * time.Millisecond}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/window/show", port))
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+func (a *app) registerShow(show func()) {
+	a.showMu.Lock()
+	a.showWindow = show
+	a.showMu.Unlock()
+}
+
+func (a *app) handleWindowShow(w http.ResponseWriter, r *http.Request) {
+	a.showMu.Lock()
+	show := a.showWindow
+	a.showMu.Unlock()
+	if show == nil {
+		http.NotFound(w, r)
+		return
+	}
+	show()
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"ok":true}`)
 }

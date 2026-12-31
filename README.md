@@ -1,18 +1,13 @@
 # 链行离线 PDF 工具箱
 
-Windows 免费小工具，版本 0.1.0。PDF 合并、拆分、图片转 PDF、PDF 转图片，
+Windows 免费小工具，版本 0.1.2。PDF 合并、拆分、图片转 PDF、PDF 转图片，
 **全部在你自己电脑上处理：不联网、不上传、无水印、不用注册。**
-
-## 下载
-
-Windows 电脑下载 `LinkGo-PDF-Windows-0.1.0.exe`，双击打开（免安装，不会自己上桌面；第一次可能弹未签名提示，点「更多信息」→「仍要运行」）。处理好的文件在浏览器下载位置找（Edge 改过下载位置的在改过的地方）。
-
-下载页：https://github.com/liu0615j/LinkGo-PDF/releases/tag/v0.1.0
 
 ## 怎么用
 
-双击 `LinkGo-PDF-Windows-0.1.0.exe`，会自动在浏览器打开中文面板。
-处理好的文件会下载到浏览器下载文件夹。用完点面板右上角「退出软件」
+双击 `LinkGo-PDF-Windows-0.1.2.exe`，会打开自己的独立窗口中文面板（不进浏览器，没有地址栏）；关掉窗口就是退出软件，窗口大小和位置会记住。处理好的文件通过下载保存。
+
+下载：[Release v0.1.2](https://github.com/liu0615j/LinkGo-PDF/releases/tag/v0.1.2)
 （只关页面软件还在后台，再双击图标会打开同一个面板）。
 
 这是免安装单文件，**不会自己出现在桌面上**。想放桌面：
@@ -65,15 +60,3 @@ Windows 电脑下载 `LinkGo-PDF-Windows-0.1.0.exe`，双击打开（免安装�
   （无头 Chromium 实测四个功能下载结果、150/300 dpi 尺寸、报错、退出）。
 - 打包：`packaging/build-windows.sh`（跑核心自测 + vet，产出 GUI 子系统
   单文件 exe，无控制台黑框；成品未签名）。
-
-## 许可证
-
-MIT License，见 [LICENSE](LICENSE)。
-
-## 联系方式
-
-- GitHub：https://github.com/liu0615j
-- Telegram：https://t.me/liu0615l
-- 客服机器人：https://t.me/lianxing0615bot
-- 免费工具箱：https://lianxing-tools-0615.pages.dev/
-- 邮箱：0615liuj@gmail.com
